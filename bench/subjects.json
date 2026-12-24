@@ -1,0 +1,51 @@
+{
+  "the dive of the Trieste": [
+    ["bathyscaphe Trieste 1960", "Challenger Deep first descent", "Project Nekton Navy"],
+    ["Trieste gasoline float ballast", "Trieste iron shot ballast release", "bathyscaphe pressure sphere Krupp"],
+    ["Piccard Walsh dive Mariana Trench", "Navy Electronics Laboratory San Diego Trieste", "Lewis USS Wandank Trieste Guam"],
+    ["Challenger Deep depth measurement 1960 sounding", "Trieste cracked window plexiglass descent"],
+    ["Trieste fish seen at bottom doubt", "Piccard flatfish Challenger Deep criticism"],
+    ["Trieste bathyscaphe record dive", "bathyscaphe Challenger Deep 1960 dive"],
+    ["Trieste deepest dive 1960", "bathyscaphe Trieste Mariana Trench Navy"],
+    ["Trieste bathyscaphe history", "Trieste 1960 descent ocean bottom"]
+  ],
+  "lithium-ion battery ageing": [
+    ["lithium-ion battery capacity fade", "battery degradation mechanisms", "lithium-ion cycle life"],
+    ["solid electrolyte interphase growth", "lithium plating graphite anode", "cathode cracking NMC"],
+    ["calendar aging temperature state of charge", "fast charging degradation lithium-ion", "depth of discharge cycle life"],
+    ["electrolyte additives vinylene carbonate SEI", "silicon anode capacity loss", "battery thermal management lifetime"],
+    ["LFP versus NMC cycle life", "electric vehicle battery degradation field data"],
+    ["battery capacity fade mechanisms", "lithium-ion degradation SEI lithium plating"],
+    ["lithium-ion battery aging mechanisms", "battery cycle life degradation temperature"],
+    ["lithium-ion battery degradation", "capacity loss lithium-ion cells aging"]
+  ],
+  "the QOI image format": [
+    ["QOI image format", "quite ok image format lossless", "QOI versus PNG"],
+    ["qoi specification encoder", "PNG deflate filter compression speed", "fpng fpnge fast PNG encoder"],
+    ["qoi rust implementation", "QOI benchmark decode speed", "lossless image compression benchmark"],
+    ["QOI criticism entropy coding", "qoi lz4 zstd compression ratio"],
+    ["quite ok image format specification", "QOI PNG comparison size"],
+    ["QOI lossless image format benchmark", "qoi image format encoder decoder"],
+    ["quite ok image format", "QOI image compression"]
+  ],
+  "the recovery of the Aral Sea": [
+    ["Aral Sea recovery", "Aral Sea satellite water level", "North Aral Sea Kokaral dam"],
+    ["Syr Darya discharge Aral", "Amu Darya irrigation cotton Aral Sea", "Aral Sea altimetry volume"],
+    ["Kokaral dike fish salinity", "South Aral Sea desiccation", "Aralkum desert dust storms"],
+    ["GRACE Aral Sea basin water storage", "Landsat Aral Sea shoreline", "Aral Sea evaporation climate"],
+    ["Aral Sea restoration World Bank project", "Aral Sea failure restoration critics"],
+    ["Aral Sea water level satellite", "North Aral Sea recovery dam"],
+    ["Aral Sea shrinking remote sensing", "Aral Sea recovery Kokaral"],
+    ["Aral Sea recovery satellite", "Aral Sea dam water level fish"]
+  ],
+  "SQLite write-ahead logging": [
+    ["SQLite WAL mode", "write-ahead logging SQLite", "SQLite concurrency readers writers"],
+    ["SQLite checkpoint starvation", "SQLite WAL network filesystem", "SQLite busy_timeout locking"],
+    ["Litestream SQLite replication", "SQLite production server", "SQLite BEGIN CONCURRENT wal2"],
+    ["SQLite WAL performance benchmark", "SQLite synchronous NORMAL durability", "SQLite WAL corruption"],
+    ["SQLite WAL disadvantages", "SQLite rollback journal versus WAL"],
+    ["SQLite WAL mode performance", "SQLite write-ahead log checkpoint"],
+    ["SQLite WAL mode concurrency", "SQLite WAL journal mode"],
+    ["SQLite WAL", "SQLite write-ahead logging readers"]
+  ]
+}

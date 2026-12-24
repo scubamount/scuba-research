@@ -1,0 +1,28 @@
+Scuba Research
+Copyright 2026 scubamount
+
+The answers of databases in tests/answers/ and the pages in tests/ were written for this repository.
+The people, places and papers in them are made up.
+
+The three texts in example/trieste/sources/ are works of the government of the United States:
+
+04  "Bathyscaphe Trieste", Naval History and Heritage Command
+    https://www.history.navy.mil/browse-by-topic/exploration-and-innovation/bathyscaph-trieste.html
+07  "H-041-6: Trieste and the First Dive to Deepest Part of the Oceans, January 1960",
+    Samuel J. Cox, Director, Naval History and Heritage Command, February 2020
+    https://www.history.navy.mil/about-us/leadership/director/directors-corner/h-grams/h-gram-041/h-041-6.html
+    Its site says: "All information on this site is in the public domain and may be distributed or
+    copied unless otherwise specified." https://www.history.navy.mil/privacy-policy.html
+06  "ONR Historical Timeline 1960-1970", Office of Naval Research
+    https://www.onr.navy.mil/about-onr/history/timeline/1960
+    Its site says: "All information on this site is public domain and may be distributed or copied
+    unless otherwise specified." https://www.onr.navy.mil/privacy-policy
+
+The output of a round in README.md has one passage each of three articles of the English Wikipedia,
+"Trieste (bathyscaphe)", "Project Nekton" and "Challenger Deep", by their authors. These passages are
+under CC BY-SA 4.0, https://creativecommons.org/licenses/by-sa/4.0/
+
+Scuba Research works with Wikipedia, OpenAlex, Crossref, arXiv, GitHub, Hacker News, Hugging Face and the
+Wayback Machine. The names belong to their owners. This project is not affiliated with them.
+
+The optional extra "pdf" installs pypdf (BSD-3-Clause), https://github.com/py-pdf/pypdf

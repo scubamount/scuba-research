@@ -1,0 +1,8 @@
+__pycache__/
+*.egg-info/
+/build/
+/dist/
+.DS_Store
+/bench/.*-answers.*
+/example/*/.lock
+/example/trieste/sources/0[1235]-*

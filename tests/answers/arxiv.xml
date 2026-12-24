@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>arXiv Query</title>
+  <entry>
+    <id>http://arxiv.org/abs/9901.00001v3</id>
+    <published>1999-01-04T00:00:00Z</published>
+    <title>A model of the light
+      of Hag Rocks lighthouse</title>
+    <summary>We compute how far the lamp of the Hag Rocks lighthouse can be seen when the air is wet. The model has three numbers: the height of the lamp, the water in the air and the eye of the sailor. With the height of 41 metres it gives a range of 20 nautical miles.</summary>
+  </entry>
+</feed>

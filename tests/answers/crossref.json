@@ -1,0 +1,5 @@
+{"status": "ok", "message-type": "work-list", "message": {"total-results": 1, "items": [
+  {"DOI": "10.5555/FOG.2", "title": ["Fog at the Hag Rocks, 1870 to 1900"], "issued": {"date-parts": [[1998]]}, "is-referenced-by-count": 9, "abstract": "<jats:p>Fog covered the Hag Rocks lighthouse on sixty-one days.</jats:p>",
+   "license": [{"URL": "http://publisher.example/terms", "content-version": "tdm"}, {"URL": "http://creativecommons.org/licenses/by/4.0/", "content-version": "vor"}]},
+  {"DOI": "10.5555/empty", "issued": {"date-parts": [[null]]}, "license": [{"URL": "http://publisher.example/terms", "content-version": "vor"},
+   {"URL": "http://creativecommons.org/licenses/by/4.0/", "content-version": "am"}]}]}}

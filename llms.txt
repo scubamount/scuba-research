@@ -1,6 +1,6 @@
 # Scuba Research
 
-> Asks six public databases for sources on a question, reads the best new pages, keeps their text under a number, and says when to stop. No key, no model. Python 3.9 or newer.
+> Searches six public databases, saves the pages it reads and suggests when to stop if results repeat or a search limit is reached. No key, no model. Python 3.9 or newer.
 
 The whole way from the question to the checked report is in `skills/scuba-research/SKILL.md`.
 

@@ -4,7 +4,7 @@
 
 Scuba Research is a command with which an AI agent researches a question in public databases.
 
-It asks six databases at the same time, reads the best new pages, keeps the text of each page under a number, shows the passages that fit, and says when to stop. The agent writes a report with `[7]` after a fact. [Scuba Cite](https://github.com/scubamount/scuba-cite) then looks for that fact in the text of source 7.
+It searches six databases at once, ranks the results and saves the text of each page it reads under a number. It suggests when to stop if results repeat or a search limit is reached. The agent writes a report with `[7]` after a fact. [Scuba Cite](https://github.com/scubamount/scuba-cite) then looks for that fact in the text of source 7.
 
 It needs no key, no account and no model. It runs with Python 3.9 or newer and has no dependencies.
 
@@ -103,10 +103,10 @@ Thank you to arXiv for use of its open access interoperability.
 
 ## When it stops
 
-`search` ends with `Stop` when
+`Stop` is advice. You can search again, but `search` reads no more pages once it reaches the page budget. It suggests stopping when
 
 - fewer than a third of the best results of the last two rounds were new, or
-- 40 pages are read, or 12 rounds are done.
+- the page budget (default 40) or the limit of 12 rounds is reached.
 
 The best results are those among the first ten that have most of the words of a search. A result is new when no earlier round found it, also when nobody read it then. The first round does not count, because everything is new in it. A round with fewer than three fitting results, or with an answer from fewer than three databases, does not count either.
 

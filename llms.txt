@@ -1,16 +1,30 @@
 # Scuba Research
 
-> Asks six public databases for sources on a question, reads the best new pages, keeps their text under a number, and says when to stop. No key, no model. Python 3.9 or newer.
+> Searches six public databases, saves the pages it reads and suggests when to stop if results repeat or a search limit is reached. No key, no model. Python 3.9 or newer.
 
-The whole way from the question to the checked report is in `skills/scuba-research/SKILL.md`.
+See `skills/scuba-research/SKILL.md` for the reporting workflow. Scuba Research retrieves passages. You or your agent assess the evidence and write the report.
+
+## Offline example
+
+From the repository root in a POSIX shell:
+
+```sh
+(
+  cd example || exit 1
+  PYTHONPATH=.. python3 -m scuba_research status trieste
+  PYTHONPATH=.. python3 -m scuba_research find trieste "descent hours minutes"
+)
+```
+
+`status` lists seven logged sources. Only texts 4, 6 and 7 are bundled. Source 7, line 55 gives the descent time as four hours and 47 minutes. A missing match does not establish that a fact is absent.
 
 ## Commands
 
-Run them in the folder where the research shall lie. NAME is a new folder there, the same one in every call. Without an installation: `uvx --from git+https://github.com/scubamount/scuba-research scuba-research ...`
+Run commands from the parent directory of the research folder. NAME is the folder name, not a path. For a live search without installing the command: `uvx --from git+https://github.com/scubamount/scuba-research scuba-research ...`
 
 - `scuba-research search NAME "words" ["other words" ...]`: one round. Up to five searches of two to five exact words, no whole sentences. A word with a capital letter is a name: papers without it are dropped. It reads up to six new pages. Except for articles of Wikipedia, results with the same title of more than three words count as one. `--budget PAGES` sets how many pages the research may read, 40 if you never set it.
 - `scuba-research add NAME URL ...`: reads up to ten pages that you found elsewhere. When a page is gone or its site cannot be reached, it takes the last copy of the Wayback Machine. Without an address it reads the sources again whose text is missing.
-- `scuba-research find NAME "words"`: the best passages of everything that was read. Use the words that the answer has.
+- `scuba-research find NAME "words"`: ranks passages in locally available texts. Use words likely to appear in the answer.
 - `scuba-research status NAME`: the rounds, the verdict, and the list of sources in Markdown.
 
 Each one takes `--json`. Exit code 0: done. 1: nothing came back. 2: the command could not run, the reason is on stderr. When two runs of `search` or `add` use one folder, the second one waits. Searches in several folders at the same time can go over the limits of the databases.
@@ -28,7 +42,7 @@ Each one takes `--json`. Exit code 0: done. 1: nothing came back. 2: the command
 
 ## Limits
 
-- `stop` is advice: two rounds in a row brought few new results, or the budget is used up. `search` still works after it, but reads no page beyond the budget. `add` reads every page that you name.
+- `stop` is advice: two qualifying rounds in a row brought few new results, the page budget was reached or the search ran for 12 rounds. `search` still works after it, but reads no page beyond the budget. `add` reads every page that you name.
 - The databases compare words. English works best, and Wikipedia is asked in English only.
 - Not read: pages behind a login, pages that need JavaScript, pages that robots.txt closes, files over 5 MB, and PDF files unless `pypdf` is installed (`scuba-research[pdf]`).
 - OpenAlex leaves words out of very long abstracts. The kept text ends before the first gap.

@@ -1,14 +1,34 @@
-<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Research: Knows when to stop"></a>
+<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Research: Find papers. Save sources."></a>
 
 # Scuba Research
 
-Scuba Research is a command with which an AI agent researches a question in public databases.
+Scuba Research is a command-line tool for collecting sources and finding the passages behind a claim.
 
-It asks six databases at the same time, reads the best new pages, keeps the text of each page under a number, shows the passages that fit, and says when to stop. The agent writes a report with `[7]` after a fact. [Scuba Cite](https://github.com/scubamount/scuba-cite) then looks for that fact in the text of source 7.
+It searches six databases at once, ranks the results and saves the text of each page it reads under a number. It suggests when to stop if results repeat or a search limit is reached. That suggestion does not mean you’ve found every source. You or your agent write the report. A citation like `[7]` points back to the saved text of source 7.
 
 It needs no key, no account and no model. It runs with Python 3.9 or newer and has no dependencies.
 
 ## Try it
+
+### Find the descent time offline
+
+How long did *Trieste* take to reach the bottom of Challenger Deep? From the repository root, run these commands in a POSIX shell. No installation or network access is needed.
+
+```sh
+(
+  cd example || exit 1
+  PYTHONPATH=.. python3 -m scuba_research status trieste
+  PYTHONPATH=.. python3 -m scuba_research find trieste "descent hours minutes"
+)
+```
+
+`status` lists all seven sources in the log. `find` searches only the three texts included here (4, 6 and 7). Look for `[7]`, line `55`: Samuel J. Cox of the Naval History and Heritage Command gives the descent time as **four hours and 47 minutes**. Compare [the passage](example/trieste/sources/07-h-041-6-bathyscaphe-trieste-s-deep-dive.txt#L55) with [the report](example/trieste/report.md).
+
+The sources disagree on depth. Source 7 gives **35,797 feet** and [source 6](example/trieste/sources/06-onr-historical-timeline-1960-1970-office-of-nava.txt#L15) gives **35,810 feet**. Source 5 is in the log but its text is not bundled.
+
+`find` ranks passages by their words. A match does not verify a claim, and a missed match does not prove the information is absent.
+
+### Search live databases
 
 With [uv](https://docs.astral.sh/uv/):
 
@@ -18,7 +38,7 @@ uvx --from git+https://github.com/scubamount/scuba-research scuba-research searc
 
 Without uv, `pip install git+https://github.com/scubamount/scuba-research` installs the command.
 
-This was one round on 2026-12-24. It took 16 seconds. OpenAlex had no answer left for this network that day, so Crossref was asked in its place. `[...]` stands for a passage that is cut here, because its text belongs to others.
+This is a separate run from the offline example. Results and source numbers can change. On 2026-12-24 this round took 16 seconds. OpenAlex rate-limited the request, so the tool asked Crossref instead. `[...]` marks an omitted passage.
 
 ```text
 Round 1: 121 results. Of the 10 best, 10 fit the words and 10 are new.
@@ -58,7 +78,7 @@ The four pages have 196,891 characters of text, and the agent got 2,654 characte
 |---|---|
 | `search NAME "words" ["other words" ...]` | One round: up to five searches, up to six new pages |
 | `add NAME URL ...` | Reads pages that the agent found with its own web search |
-| `find NAME "words"` | Shows the best passages of everything that was read |
+| `find NAME "words"` | Ranks passages in the locally available texts |
 | `status NAME` | Shows the rounds, the verdict and the list of sources in Markdown |
 
 NAME is a folder below the current one. Every command works alone in a shell, and `--json` prints the result for a program. When two runs of `search` or `add` use one folder, the second one waits. [llms.txt](llms.txt) has the fields and the exit codes.
@@ -67,9 +87,12 @@ A page gets its number when it is read and keeps it. When no free copy of a pape
 
 ## Give it to an agent
 
-[`skills/scuba-research`](skills/scuba-research/SKILL.md) is a skill in the open [Agent Skills](https://agentskills.io) format. Copy the folder to where your agent looks for skills. The skill tells the agent to clear up the question, to search from several sides, to look for what speaks against the answer, to stop when the tool says so, and to correct the report until Scuba Cite finds each fact in its source.
+Copy [`skills/scuba-research`](skills/scuba-research/SKILL.md) to your agent’s skills folder. The [Agent Skills](https://agentskills.io) instructions cover refining the question, looking for contrary evidence and checking cited claims with [Scuba Cite](https://github.com/scubamount/scuba-cite), a separate tool.
 
-[`example/`](example/README.md) has a whole run. An agent got the question "How did the bathyscaphe Trieste reach the deepest point of the ocean in 1960?" and wrote a report of 350 words with four sources of the Navy. This is a part of the check:
+The [Trieste example](example/README.md) shows why uncited sentences need review. The original report said no source gave the descent time. Scuba Cite skipped that sentence because it had no citation. You can check the correction against source 7 offline. The agent added four pages from its own search and stopped after one round while the tool still said `Go on`.
+
+<details>
+<summary>Scuba Cite output from the original draft, with all seven sources</summary>
 
 ```text
 supported     Most of its hull held 22,000 gallons of aviation gasoline for buoyancy, plus water ballast tanks and releasable iron ballast. [7]  (report.md:10)
@@ -81,7 +104,9 @@ not found     The Navy pages differ on the depth: one says 35,797 feet [5]  (rep
 4 sentences cite nothing and were not checked.
 ```
 
-The two that it did not find are right all the same. The mistake of the report is in a sentence that cites nothing: it says that no source has the time of the descent, and source 7 has it. So read these sentences yourself. The example says more about it.
+Both claims marked `not found` were correct. The missed descent time was in one of the four unchecked sentences. These counts and line numbers describe the original draft, not a new run on the three bundled texts.
+
+</details>
 
 ## The databases
 
@@ -103,10 +128,10 @@ Thank you to arXiv for use of its open access interoperability.
 
 ## When it stops
 
-`search` ends with `Stop` when
+`Stop` is advice. You can search again, but `search` reads no more pages once it reaches the page budget. It suggests stopping when
 
 - fewer than a third of the best results of the last two rounds were new, or
-- 40 pages are read, or 12 rounds are done.
+- the page budget (default 40) or the limit of 12 rounds is reached.
 
 The best results are those among the first ten that have most of the words of a search. A result is new when no earlier round found it, also when nobody read it then. The first round does not count, because everything is new in it. A round with fewer than three fitting results, or with an answer from fewer than three databases, does not count either.
 

@@ -1,0 +1,165 @@
+namespace research
+
+// What Python's str does, for a text as a list of code points.
+
+pub fn runes(s: str) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(s.len())
+    for c in s.chars() { let n: u32 = c; out.push(n) }
+    out
+}
+
+pub fn string(text: [u32]) -> str {
+    let out = std.text.with_capacity(text.len())
+    for i in 0..text.len() { std.text.push_scalar(mut out, text[i]) }
+    out
+}
+
+priv fn append(mut out: Vec<u32>, text: [u32]) { for i in 0..text.len() { out.push(text[i]) } }
+
+priv fn say(mut out: Vec<u32>, words: str) { for c in words.chars() { let n: u32 = c; out.push(n) } }
+
+// Is a character in a table of runs?
+priv fn within(table: [u32], c: u32) -> bool {
+    let low: u64 = 0
+    let high = table.len() / 2
+    while low < high {
+        let middle = (low + high) / 2
+        if table[2 * middle + 1] < c { low = middle + 1 } else { high = middle }
+    }
+    2 * low < table.len() && table[2 * low] <= c
+}
+
+// The place of a character in a sorted table, or its length.
+priv fn place(table: [u32], step: u64, c: u32) -> u64 {
+    let low: u64 = 0
+    let high = table.len() / step
+    while low < high {
+        let middle = (low + high) / 2
+        if table[step * middle] < c { low = middle + 1 } else { high = middle }
+    }
+    if step * low < table.len() && table[step * low] == c { low } else { table.len() }
+}
+
+@inline
+pub fn is_word(c: u32) -> bool {
+    if c < 128 { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' }
+    within(WORDS, c)
+}
+
+pub fn is_digit(c: u32) -> bool {
+    if c < 128 { return c >= '0' && c <= '9' }
+    digit(c) != 10
+}
+
+// The value of a digit of any script, or 10.
+pub fn digit(c: u32) -> u32 {
+    if c < 128 { return if c >= '0' && c <= '9' { c - '0' } else { 10 } }
+    let low: u64 = 0
+    let high = DIGITS.len()
+    while low < high {
+        let middle = (low + high) / 2
+        if DIGITS[middle] <= c { low = middle + 1 } else { high = middle }
+    }
+    if low > 0 && c - DIGITS[low - 1] < 10 { c - DIGITS[low - 1] } else { 10 }
+}
+
+pub fn is_space(c: u32) -> bool {
+    if c < 128 { return c == ' ' || (c >= 9 && c <= 13) || (c >= 28 && c <= 31) }
+    c is 0x85 | 0xa0 | 0x1680 | 0x2028 | 0x2029 | 0x202f | 0x205f | 0x3000 || (c >= 0x2000 && c <= 0x200a)
+}
+
+// Where the text without blanks at both ends begins and ends.
+pub fn stripped(text: [u32]) -> (u64, u64) {
+    let begin: u64 = 0
+    let end = text.len()
+    while begin < end && is_space(text[begin]) { begin += 1 }
+    while end > begin && is_space(text[end - 1]) { end -= 1 }
+    (begin, end)
+}
+
+// " ".join(text.split())
+pub fn squeezed(text: [u32]) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(text.len())
+    let gap = false
+    for i in 0..text.len() {
+        if is_space(text[i]) { gap = !out.is_empty() }
+        else {
+            if gap { out.push(' '); gap = false }
+            out.push(text[i])
+        }
+    }
+    out
+}
+
+
+pub fn lower(text: [u32]) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(text.len())
+    for i in 0..text.len() {
+        let c = text[i]
+        if c < 128 { out.push(if c >= 'A' && c <= 'Z' { c + 32 } else { c }) }
+        else if c == 0x130 { out.push('i'); out.push(0x307) }
+        else if c == 0x3a3 { out.push(if ends_word(text, i) { 0x3c2 } else { 0x3c3 }) }
+        else {
+            let at = place(LOWER, 2, c)
+            out.push(if at == LOWER.len() { c } else { LOWER[2 * at + 1] })
+        }
+    }
+    out
+}
+
+priv fn ignored(c: u32) -> bool {
+    if c < 128 { c is '\'' | '.' | ':' | '^' | '`' } else { within(IGNORED, c) }
+}
+
+priv fn cased(c: u32) -> bool {
+    if c < 128 { (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') } else { within(CASED, c) }
+}
+
+// A sigma has another form at the end of a word.
+priv fn ends_word(text: [u32], at: u64) -> bool {
+    let i = at
+    while i > 0 && ignored(text[i - 1]) { i -= 1 }
+    if i == 0 || !cased(text[i - 1]) { return false }
+    i = at + 1
+    while i < text.len() && ignored(text[i]) { i += 1 }
+    i == text.len() || !cased(text[i])
+}
+
+// Letters without accents, and signs such as a ligature in their simple form: NFKD without the marks.
+pub fn without_marks(text: [u32]) -> Vec<u32> {
+    let out: Vec<u32> = Vec.with_capacity(text.len())
+    for i in 0..text.len() {
+        let c = text[i]
+        if c < 128 { out.push(c) }
+        else if c >= 0xac00 && c <= 0xd7a3 {
+            let n = c - 0xac00
+            out.push(0x1100 + n / 588)
+            out.push(0x1161 + n % 588 / 28)
+            if n % 28 != 0 { out.push(0x11a7 + n % 28) }
+        } else if !within(ACCENTS, c) {
+            let at = place(PARTS, 1, c)
+            if at == PARTS.len() { out.push(c) }
+            else { append(mut out, PARTS_TEXT[PARTS_AT[at].to_u64()..PARTS_AT[at + 1].to_u64()]) }
+        }
+    }
+    out
+}
+
+pub fn quoted(s: str) -> str {
+    let quote: u32 = if s.contains("'") && !s.contains("\"") { '"' } else { '\'' }
+    let out = ""
+    std.text.push_scalar(mut out, quote)
+    for c in s.chars() {
+        if c == quote || c == '\\' { out.push("\\"); std.text.push_scalar(mut out, c) }
+        else if c == '\n' { out.push("\\n") }
+        else if c == '\r' { out.push("\\r") }
+        else if c == '\t' { out.push("\\t") }
+        else if c < 32 || c == 127 || (c >= 128 && c < 256 && within(HIDDEN, c)) { out.push("\\x"); std.text.push_hex_u64(mut out, c.to_u64(), 2) }
+        else if c >= 256 && within(HIDDEN, c) {
+            if c < 0x10000 { out.push("\\u"); std.text.push_hex_u64(mut out, c.to_u64(), 4) }
+            else { out.push("\\U"); std.text.push_hex_u64(mut out, c.to_u64(), 8) }
+        } else { std.text.push_scalar(mut out, c) }
+    }
+    std.text.push_scalar(mut out, quote)
+    out
+}

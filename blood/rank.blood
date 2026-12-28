@@ -1,0 +1,176 @@
+namespace research
+
+extern service Math { fn log(x: f64) -> f64 = "log"; }
+
+priv fn stop(word: str) -> bool {
+    match word {
+        "a" | "about" | "all" | "also" | "an" | "and" | "any" | "are" | "as" | "at" | "be" | "been" | "being" | "between" | "but" | "by" => true,
+        "can" | "could" | "did" | "do" | "does" | "doing" | "done" | "for" | "from" | "had" | "has" | "have" | "having" | "how" => true,
+        "i" | "if" | "in" | "into" | "is" | "it" | "its" | "me" | "may" | "might" | "more" | "most" | "must" | "my" | "no" | "nor" => true,
+        "not" | "of" | "on" | "onto" | "or" | "our" | "over" | "shall" | "should" | "so" | "some" | "such" | "than" | "that" | "the" => true,
+        "their" | "them" | "then" | "there" | "these" | "they" | "this" | "those" | "to" | "under" | "us" | "was" | "we" | "were" => true,
+        "what" | "when" | "where" | "which" | "who" | "whom" | "whose" | "why" | "will" | "with" | "would" | "you" | "your" => true,
+        _ => false
+    }
+}
+
+priv fn asking(word: str) -> bool {
+    match word {
+        "article" | "card" | "code" | "define" | "defined" | "defines" | "describe" | "described" | "describes" | "explain" | "explained" => true,
+        "find" | "first" | "found" | "happen" | "happened" | "happens" | "introduce" | "introduced" | "introduces" | "introducing" => true,
+        "long" | "many" | "mean" | "means" | "model" | "much" | "often" | "paper" | "papers" | "propose" | "proposed" | "proposes" => true,
+        "publish" | "published" | "repository" | "report" | "reported" | "reports" | "said" | "say" | "says" | "show" | "showed" | "shows" => true,
+        "source" | "specified" | "specifies" | "specify" | "studies" | "study" | "take" | "taken" | "takes" | "tell" | "took" | "use" => true,
+        "used" | "uses" | "using" | "work" | "works" => true,
+        _ => false
+    }
+}
+
+priv fn question(t: [u32]) -> bool {
+    let (begin, end) = stripped(t)
+    if end > begin && t[end - 1] == '?' { return true }
+    let i = begin
+    while i < end && is_word(t[i]) { i += 1 }
+    let first = lower(t[begin..i])
+    for c in mut first { if c == 0x131 { c = 'i' } else if c == 0x17f { c = 's' } }
+    string(first) is "how" | "what" | "which" | "who" | "whom" | "whose" | "when" | "where" | "why" | "is" | "are" | "was" | "were" | "do" | "does" | "did" | "can" | "could" | "should"
+}
+
+priv fn keywords(s: str) -> str {
+    let t = runes(s)
+    let drop = question(t)
+    let words: Vec<str> = []
+    let seen: Set<str> = Set.new()
+    let at: u64 = 0
+    while at < t.len() && words.len() < 99 {
+        if t[at] == '_' || !is_word(t[at]) { at += 1; continue }
+        let from = at
+        at += 1
+        while at < t.len() && (is_word(t[at]) || (t[at] is '.' | '+' | '#' | '\'' | 8217 | '-')) { at += 1 }
+        let end = at
+        while end > from && (t[end - 1] is '.' | '\'' | 8217 | '-') { end -= 1 }
+        let low = string(lower(t[from..end]))
+        if !stop(low) && !(drop && asking(low)) && seen.insert(move low) { words.push(string(t[from..end])) }
+    }
+    if words.is_empty() {
+        let fallback = string(squeezed(t))
+        for word in std.text.split_views(fallback, " ") {
+            if words.len() == 99 { break }
+            words.push(word.to_owned())
+        }
+    }
+    std.text.join(words, " ")
+}
+
+priv fn stem(w: [u32], move raw: str) -> str {
+    let n = w.len()
+    if n > 4 && raw.ends_with("ies") { return "${raw[0..raw.len() - 3]}y" }
+    for suffix in ["ing", "ed", "es", "s", "e"] {
+        if n <= suffix.len() + 2 || !raw.ends_with(suffix) { continue }
+        let end = n - suffix.len()
+        if (suffix == "ed" && w[end - 1] == 'e') || (suffix == "s" && w[end - 1] == 's') { continue }
+        for i in 0..end {
+            if w[i] is 'a' | 'e' | 'i' | 'o' | 'u' | 'y' { return string(w[0..end]) }
+        }
+    }
+    raw
+}
+
+priv fn terms(s: str, visit: str -> ()) {
+    let t = without_marks(lower(runes(s)))
+    let i: u64 = 0
+    while i < t.len() {
+        if !is_word(t[i]) || t[i] == '_' { i += 1; continue }
+        let from = i
+        while i < t.len() && is_word(t[i]) && t[i] != '_' { i += 1 }
+        let raw = string(t[from..i])
+        if !stop(raw) { visit(stem(t[from..i], move raw)) }
+    }
+}
+
+priv struct Passage { source: u64, line: u64, text: str, heading: str }
+priv struct Candidate { source: u64, line: u64, text: str, order: u64, score: f64 = 0.0, length: u64, counts: Vec<u64> }
+priv struct Index {
+    wanted: Map<str, u64> = Map.new()
+    seen: Vec<u64> = []
+    size: u64 = 0
+    total: u64 = 0
+    candidates: Vec<Candidate> = []
+}
+
+priv fn query(words: str) -> Index {
+    let index = Index {}
+    terms(keywords(words)) { word =>
+        if !index.wanted.contains(word) {
+            index.wanted.insert(word.clone(), index.seen.len())
+            index.seen.push(0)
+        }
+    }
+    index
+}
+
+// Every passage contributes to the average length. Only query terms need counts.
+priv fn index_page(mut index: Index, source: u64, text: str) {
+    let title = text[0..(text.find("\n") ?? text.len())]
+    for p in move passages(text, source) {
+        let counts: Vec<u64> = Vec.filled(index.seen.len(), 0u64)
+        let length: u64 = 0
+        let matched = false
+        terms("$title ${p.heading} ${p.text}") { word =>
+            length += 1
+            if index.wanted.lookup(word) is .Some(i) {
+                counts[i] += 1
+                matched = true
+            }
+        }
+        index.total += length
+        index.size += 1
+        if matched {
+            for i in 0..counts.len() { if counts[i] > 0 { index.seen[i] += 1 } }
+            index.candidates.push(Candidate { source, line: p.line, text: move p.text, order: index.size, length, counts: move counts })
+        }
+    }
+}
+
+priv struct Hit { source: u64, passages: Vec<Candidate> = [] }
+
+priv fn best(move index: Index) -> Vec<Hit> needs { Math } {
+    let out: Vec<Hit> = []
+    if index.candidates.is_empty() { return out }
+    let rare: Vec<f64> = []
+    for n in index.seen { rare.push(Math.log(1.0 + (index.size.to_f64() + 0.5) / (n.to_f64() + 0.5))) }
+    let average = index.total.to_f64() / index.size.to_f64()
+    for p in mut index.candidates {
+        let wide = 0.25 + 0.75 * p.length.to_f64() / average
+        // Python sums these terms in query order with a compensation for lost low bits.
+        let sum = 0.0
+        let error = 0.0
+        for i in 0..p.counts.len() {
+            if p.counts[i] == 0 { continue }
+            let n = p.counts[i].to_f64()
+            let x = rare[i] * n * 2.2 / (n + 1.2 * wide)
+            let total = sum + x
+            error += if sum >= x { (sum - total) + x } else { (x - total) + sum }
+            sum = total
+        }
+        p.score = sum + error
+    }
+    index.candidates.sort_by { a, b =>
+        if a.score > b.score { .Less } else if a.score < b.score { .Greater }
+        else if a.order < b.order { .Less } else if a.order > b.order { .Greater } else { .Equal }
+    }
+    let count: u64 = 0
+    for p in move index.candidates {
+        if count == 8 { break }
+        let at = out.len()
+        let duplicate = false
+        for i in 0..out.len() {
+            if out[i].source == p.source { at = i }
+            for other in out[i].passages { if other.text == p.text { duplicate = true; break } }
+        }
+        if duplicate { continue }
+        if at == out.len() { out.push(Hit { source: p.source }) }
+        if out[at].passages.len() < 3 { out[at].passages.push(move p); count += 1 }
+    }
+    out
+}

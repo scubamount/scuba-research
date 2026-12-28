@@ -1,6 +1,7 @@
 __pycache__/
 *.egg-info/
 /build/
+/scuba_research/_blood
 /dist/
 .DS_Store
 /bench/.*-answers.*

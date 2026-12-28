@@ -1,0 +1,143 @@
+namespace research
+
+priv const LONG: u64 = 400
+
+priv fn starts_part(s: [u32]) -> bool {
+    if s.len() < 2 { return false }
+    if s[0] is '-' | '*' | '|' | 0x2022 { return s[1] == ' ' }
+    let at: u64 = 0
+    if s[0] == '#' { while at < s.len() && s[at] == '#' { at += 1 } }
+    else {
+        while at < s.len() && is_digit(s[at]) { at += 1 }
+        if at == 0 || at >= s.len() || !(s[at] is '.' | ')') { return false }
+        at += 1
+    }
+    at < s.len() && s[at] == ' '
+}
+
+priv fn links(move s: Vec<u32>) -> Vec<u32> {
+    if !s.contains('[') { return s }
+    let out: Vec<u32> = []
+    let at: u64 = 0
+    let start: u64 = 0
+    while at < s.len() {
+        if s[at] != '[' { at += 1; continue }
+        let open = at
+        at += 1
+        while at < s.len() && !(s[at] is ']' | '[') { at += 1 }
+        if at + 9 >= s.len() || s[at] != ']' || s[at + 1] != '(' { continue }
+        let label = at
+        let prefix = string(s[at + 2..std.num.min(at + 10, s.len())])
+        if !prefix.starts_with("http://") && !prefix.starts_with("https://") { continue }
+        let end = at + 2
+        while end < s.len() && !is_space(s[end]) && !(s[end] is '(' | ')') { end += 1 }
+        if end >= s.len() || s[end] != ')' { continue }
+        append(mut out, s[start..open])
+        append(mut out, s[open + 1..label])
+        at = end + 1
+        start = at
+    }
+    append(mut out, s[start..])
+    out
+}
+
+priv struct Page {
+    source: u64
+    start: u64 = 0
+    heading: str = ""
+    top: Vec<u32> = []
+    piece: Vec<u32> = []
+    out: Vec<Passage> = []
+}
+
+priv fn finish(mut p: Page) {
+    if p.piece.is_empty() { return }
+    p.out.push(Passage { source: p.source, line: p.start, heading: p.heading.clone(), text: string(p.piece) })
+    p.piece.clear()
+}
+
+// The separator belongs to neither sentence. Closing quotation marks before the space go with it.
+priv fn sentence_end(s: [u32], from: u64) -> (u64, u64) {
+    let i = from
+    while i < s.len() {
+        let c = s[i]
+        i += 1
+        if !(c is '.' | '!' | '?') { continue }
+        let space = i
+        while space < s.len() && (s[space] is '"' | '\'' | 0x201d | 0x2019 | ')' | ']') { space += 1 }
+        if space >= s.len() || !is_space(s[space]) { continue }
+        let next = space + 1
+        while next < s.len() && is_space(s[next]) { next += 1 }
+        let k = next
+        if k < s.len() && (s[k] is '"' | '\'' | 0x201c | '(' | '[') { k += 1 }
+        if k < s.len() && ((s[k] >= 'A' && s[k] <= 'Z') || (s[k] >= '0' && s[k] <= '9')) { return (i, next) }
+    }
+    (s.len(), s.len())
+}
+
+priv fn line(mut p: Page, n: u64, s: [u32]) {
+    let row = s.len() > 0 && s[0] == '|'
+    let head = s.len() > 0 && s[0] == '#'
+    if !row { p.top.clear() }
+    let (a, z) = stripped(s)
+    if head || (a == z && p.piece.len() > LONG / 2) { finish(mut p) }
+    if head {
+        let from: u64 = 0
+        let to = s.len()
+        while from < to && (s[from] is '#' | ' ') { from += 1 }
+        while to > from && (s[to - 1] is '#' | ' ') { to -= 1 }
+        p.heading = string(s[from..to])
+        return
+    }
+    if a == z { return }
+    let first = true
+    let from: u64 = 0
+    while from < s.len() {
+        let (end, next) = if row || s.len() <= LONG { (s.len(), s.len()) } else { sentence_end(s, from) }
+        let i = from
+        while i < end {
+            if is_space(s[i]) { i += 1; continue }
+            let to = std.num.min(i + 3 * LONG, end)
+            if to < end {
+                let k = to
+                while k > i && !is_space(s[k]) { k -= 1 }
+                if k > i { to = k }
+            }
+            if p.piece.len() + (to - i) > LONG { finish(mut p) }
+            if p.piece.is_empty() {
+                p.start = n
+                if row && !p.top.is_empty() { append(mut p.piece, p.top); p.piece.push('\n') }
+            } else { p.piece.push(if first { '\n' } else { ' ' }) }
+            append(mut p.piece, s[i..to])
+            first = false
+            i = to
+        }
+        from = next
+    }
+    if row && p.top.is_empty() { append(mut p.top, s[0..std.num.min(s.len(), 3 * LONG)]) }
+}
+
+priv fn passages(text: str, source: u64) -> Vec<Passage> {
+    let p = Page { source }
+    let whole: Vec<u32> = []
+    let wrapped = false
+    let start: u64 = 0
+    let lines = std.text.split_views(text, "\n")
+    for i in 1..lines.len() {
+        let raw = squeezed(runes(lines[i]))
+        let before = wrapped
+        wrapped = raw.len() > 40 && !(raw[0] is '|' | '#')
+        if before && !raw.is_empty() && !starts_part(raw) {
+            whole.push(' ')
+            append(mut whole, raw)
+        } else {
+            if start != 0 { line(mut p, start, links(move whole)) }
+            start = i + 1
+            whole = move raw
+        }
+    }
+    if start != 0 { line(mut p, start, links(move whole)) }
+    finish(mut p)
+    let Page { out, .. } = move p
+    out
+}

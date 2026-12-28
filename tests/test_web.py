@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from scuba_research import web
+from scuba_research import __version__, web
 from scuba_research.web import Unread, allowed, get, public, rules, tidy
 
 from .net import HTML, REAL, NetCase, article
@@ -117,7 +117,7 @@ class Loading(NetCase):
         self.pages["reef.example", "/"] = article("Reef", "Text")
         get("http://reef.example/", soon())
         headers = self.asked[-1][2]
-        self.assertEqual(headers["User-Agent"], "scuba-research/0.1 (+https://github.com/scubamount/scuba-research)")
+        self.assertEqual(headers["User-Agent"], f"scuba-research/{__version__} (+https://github.com/scubamount/scuba-research)")
         self.assertEqual(set(headers), {"Host", "User-Agent", "Accept", "Accept-Encoding", "Accept-Language", "Connection"})
 
     def test_a_key_stays_with_the_first_host(self):

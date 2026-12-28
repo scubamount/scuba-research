@@ -1,0 +1,82 @@
+namespace research
+
+priv const ROOT: str = "usage: scuba-research [-h] [--version] COMMAND ...\n"
+priv const LOCAL_HELP: str = "usage: scuba-research [-h] [--version] COMMAND ...\n\nLocal commands for saved research:\n  find NAME WORDS [--json]\n  status NAME [--json]\n\nRun search and add with the Python command.\n"
+priv const OPTIONS: str = "\noptions:\n  -h, --help  show this help message and exit\n  --json      print the result as JSON\n"
+priv struct Usage { message: str }
+
+priv fn usage(command: str) -> str {
+    if command == "find" { "usage: scuba-research find [-h] [--json] NAME WORDS\n" }
+    else { "usage: scuba-research status [-h] [--json] NAME\n" }
+}
+
+priv fn help(command: str) -> str {
+    let what = if command == "find" { "show the best passages of everything that was read" } else { "show the rounds, the verdict and the list of sources" }
+    let out = "${usage(command)}\n$what\n\npositional arguments:\n  NAME        the research, a folder below the current one\n"
+    if command == "find" { out.push("  WORDS       words that the passage should have, in quotation marks\n") }
+    out.push(OPTIONS)
+    out
+}
+
+priv fn bad(command: str, why: str) -> Usage { Usage { message: "${usage(command)}scuba-research $command: error: $why" } }
+
+priv fn run(args: Vec<str>) -> (str, u8) needs { std.sys.Fs, Math } fails { Refused, Usage } {
+    if args.is_empty() { fail Usage { message: "${ROOT}scuba-research: error: the following arguments are required: COMMAND" } }
+    let command = args[0]
+    if command.starts_with("--v") && "--version".starts_with(command) { return ("scuba-research 0.2\n", 0u8) }
+    if command == "-h" || (command.starts_with("--h") && "--help".starts_with(command)) { return (LOCAL_HELP, 0u8) }
+    if command is "search" | "add" { fail Refused { message: "run $command with the Python command" } }
+    if !(command is "find" | "status") { fail Usage { message: "${ROOT}scuba-research: error: argument COMMAND: invalid choice: ${quoted(command)} (choose from search, add, find, status)" } }
+    let status = command == "status"
+    let json = false
+    let options = true
+    let required: u64 = if status { 1 } else { 2 }
+    let words: Vec<str> = []
+    let extra: Vec<str> = []
+    for i in 1..args.len() {
+        let arg = args[i]
+        if options && arg == "--" { options = false; continue }
+        if options && arg.len() > 1 && arg.starts_with("-") {
+            let end = arg.find("=") ?? arg.len()
+            let option = arg[0..end]
+            let long = arg.starts_with("--")
+            if option == "--" { fail bad(command, "ambiguous option: $arg could match --help, --json") }
+            let h = (long && "--help".starts_with(option)) || arg.starts_with("-h")
+            if h || (long && "--json".starts_with(option)) {
+                if end < arg.len() && (long || end == 2) {
+                    let flag = if h { "-h/--help" } else { "--json" }
+                    fail bad(command, "argument $flag: ignored explicit argument ${quoted(arg[end + 1..])}")
+                }
+                if h { return (help(command), 0u8) }
+                json = true
+                continue
+            }
+            let raw = runes(arg)
+            let at: u64 = if raw[1] == '.' { 2 } else { 1 }
+            if !arg.contains(" ") && !(at < raw.len() && is_digit(raw[at])) { extra.push(arg.clone()); continue }
+        }
+        if words.len() < required { words.push(arg.clone()) } else { extra.push(arg.clone()) }
+    }
+    if words.len() != required {
+        let missing = if status { "NAME" } else if words.is_empty() { "NAME, WORDS" } else { "WORDS" }
+        fail bad(command, "the following arguments are required: $missing")
+    }
+    if !extra.is_empty() { fail Usage { message: "${ROOT}scuba-research: error: unrecognized arguments: ${std.text.join(extra, " ")}" } }
+    let name = words[0]
+    let log = log_for(name, status)?
+    if status { return (if json { status_json(name, log) } else { table(log) }, 0u8) }
+    let hits = find(log, name, words[1])?
+    let result = if json { find_json(name, log, hits) } else { show(log, name, hits) }
+    (move result, if hits.is_empty() { 1u8 } else { 0u8 })
+}
+
+pub fn main() -> u8 {
+    provide { std.sys.Host, Math } {
+        let (out, status) = run(std.os.args()) catch {
+            Refused { message } => { std.sys.Stdio.eprintln("scuba-research: $message"); return 2 }
+            Usage { message } => { std.sys.Stdio.eprintln(message); return 2 }
+        }
+        std.sys.Stdio.write_out(out) catch { std.sys.IoError { kind, .. } => { std.sys.Stdio.eprintln("scuba-research: ${kind.message()}"); return 2 } }
+        status
+    }
+}

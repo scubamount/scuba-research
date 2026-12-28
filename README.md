@@ -1,5 +1,4 @@
-<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Research: Find papers. Save sources."></a>
-
+<a href="https://scubalabs.pages.dev/"><img src="docs/header.png" width="1280" alt="Scuba Research: Find papers. Save sources. An orange glass magnifying glass."></a>
 # Scuba Research
 
 Scuba Research is a command-line tool for collecting sources and finding the passages behind a claim.
@@ -37,6 +36,8 @@ uvx --from git+https://github.com/scubamount/scuba-research scuba-research searc
 ```
 
 Without uv, `pip install git+https://github.com/scubamount/scuba-research` installs the command.
+
+On a POSIX system with [Blood](blood/README.md) on `PATH`, a source install builds a faster reader for `find` and `status`. The installed command uses it automatically. A plain Python install still works. If the reader cannot run, or you set `SCUBA_RESEARCH_PYTHON=1`, the command uses Python. `search` and `add` always use Python.
 
 This is a separate run from the offline example. Results and source numbers can change. On 2026-12-24 this round took 16 seconds. OpenAlex rate-limited the request, so the tool asked Crossref instead. `[...]` marks an omitted passage.
 
@@ -174,8 +175,13 @@ The words of a search go to the databases, and the address of a page goes to its
 - OpenAlex leaves words out of very long abstracts. The kept text ends before the first gap.
 - It does not judge whether a source is right. An error text or a cookie notice that a site sends like a normal page can become a source. A page can also hold text that tries to give your agent orders. The skill says that such text is data, and an agent should have no more rights than the research needs.
 
+## What changed in 0.2
+
+If a saved page goes missing, `add` now restores it under its original citation number even when the address redirects or the text matches another source. Existing research folders need no changes.
 ## Licence
 
 [Apache-2.0](LICENSE). [NOTICE](NOTICE) names the source and the right of each text in `example/`. The project is not affiliated with any of the databases and programs that it names.
 
 Part of [Scuba Labs](https://scubalabs.pages.dev/).
+
+The code is open under the Apache License 2.0. The Scuba Labs name, signs, pictures, films and design are not part of that license.

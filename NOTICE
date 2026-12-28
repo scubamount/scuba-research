@@ -26,3 +26,5 @@ Scuba Research works with Wikipedia, OpenAlex, Crossref, arXiv, GitHub, Hacker N
 Wayback Machine. The names belong to their owners. This project is not affiliated with them.
 
 The optional extra "pdf" installs pypdf (BSD-3-Clause), https://github.com/py-pdf/pypdf
+
+The code is open under the Apache License 2.0. The Scuba Labs name, signs, pictures, films and design are not part of that license.

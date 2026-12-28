@@ -17,7 +17,7 @@ keywords = ["research", "citations", "agents", "search"]
 pdf = ["pypdf>=5"]
 
 [project.scripts]
-scuba-research = "scuba_research.cli:main"
+scuba-research = "scuba_research.__main__:main"
 
 [project.urls]
 Source = "https://github.com/scubamount/scuba-research"

@@ -185,6 +185,32 @@ class Adding(NetCase):
         self.assertEqual(Path("fog/sources/01-the-keeper.txt").read_text(), before)
         self.assertEqual(self.run_command("add", "nothing")[0], 2)
 
+    def test_a_missing_citation_is_restored_even_if_the_page_now_matches_another(self):
+        self.pages["reef.example", "/old"] = article("Old journal", *KEEPER)
+        self.pages["reef.example", "/new"] = article("New journal", *KEEPER)
+        self.run_command(
+            "add", "fog", "http://reef.example/old", "http://reef.example/new"
+        )
+        old = Path("fog/sources/01-old-journal.txt")
+        old.unlink()
+        self.pages["reef.example", "/old"] = 301, {"Location": "/new"}, b""
+        code, out, _ = self.run_command("add", "fog", "--json")
+        (restored,) = json.loads(out)["pages"]
+        self.assertEqual(
+            (code, restored["source"], restored.get("changed")), (0, 1, True)
+        )
+        self.assertEqual(
+            old.read_bytes(), Path("fog/sources/02-new-journal.txt").read_bytes()
+        )
+        code, out, _ = self.run_command(
+            "add", "fog", "http://reef.example/new", "--json"
+        )
+        self.assertEqual((code, json.loads(out)["pages"][0]["source"]), (0, 2))
+        Path("fog/sources/02-new-journal.txt").unlink()
+        code, out, _ = self.run_command("add", "fog", "--json")
+        self.assertEqual((code, json.loads(out)["pages"][0]["source"]), (0, 2))
+        self.assertTrue(Path("fog/sources/02-new-journal.txt").exists())
+
     def test_a_copy_only_of_what_is_gone(self):
         """Nobody looks for a copy of a page that its site refuses, and no private address goes to the archive."""
         for path, status in (("gone", 410), ("closed", 403), ("busy", 429), ("down", 503)):

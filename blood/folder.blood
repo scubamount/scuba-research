@@ -1,0 +1,125 @@
+namespace research
+
+priv struct Refused { message: str }
+priv struct Source { number: i64, data: std.json.Value }
+priv struct Log { rounds: Vec<std.json.Value> = [], pages: Vec<Source> = [] }
+
+priv fn io_error(path: str, kind: std.sys.IoKind) -> Refused {
+    let code: i32 = match kind {
+        .NotFound => 2, .Denied => 13, .Exists => 17, .NotDir => 20, .IsDir => 21,
+        .Invalid => 22, .Other(n) => n, .NotEmpty => 66, .TimedOut => 60, .BrokenPipe => 32,
+        .UnexpectedEof => 5, .WouldBlock => 35
+    }
+    let e = std.os.Errno { code }
+    Refused { message: "[Errno $code] ${e.message()}: ${quoted(path)}" }
+}
+
+priv fn load(path: str) -> str needs { std.sys.Fs } fails { Refused } {
+    let data = std.sys.Fs.read(path) catch { std.sys.IoError { kind, .. } => fail io_error(path, kind) }
+    let text = std.text.from_utf8_lossy(data)
+    if text.contains("\r") { text.replace("\r\n", "\n").replace("\r", "\n") } else { move text }
+}
+
+priv fn valid_name(name: str) -> bool {
+    let t = runes(name)
+    if t.is_empty() || t.len() > 62 || !is_word(t[0]) || !is_word(t[t.len() - 1]) { return false }
+    for c in t { if !is_word(c) && c != '-' && c != '.' { return false } }
+    true
+}
+
+priv fn present(v: std.json.Value, key: str) -> bool { v.get_view(key) is .Some(_) }
+
+priv fn complete(v: std.json.Value, keys: [str]) -> bool {
+    for i in 0..keys.len() { if !present(v, keys[i]) { return false } }
+    true
+}
+
+priv fn number(v: std.json.Value, key: str) -> Option<i64> {
+    if v.get_view(key) is .Some(x) { return x.as_i64() }
+    .None
+}
+
+priv fn field(v: std.json.Value, key: str) -> str {
+    if v.get_view(key) is .Some(x) {
+        if x.as_str() is .Some(s) { return move s }
+        if x.is_null() { return "None" }
+        if x.as_bool() is .Some(b) { return if b { "True" } else { "False" } }
+        return x.encode()
+    }
+    ""
+}
+
+priv fn log_for(name: str, status: bool) -> Log needs { std.sys.Fs } fails { Refused } {
+    if !valid_name(name) { fail Refused { message: "the name of a research has letters, digits, '-' and '_', and no blank or slash" } }
+    if std.sys.Fs.exists(name) ?? false {
+        let _ = std.sys.Fs.list(name) catch { std.sys.IoError { kind, .. } => fail io_error(name, kind) }
+    }
+    let path = "$name/log.jsonl"
+    if !(std.sys.Fs.exists(path) ?? false) { fail Refused { message: "no research with the name $name here" } }
+    let data = load(path)?
+    let log = Log {}
+    let positions: Map<i64, u64> = Map.new()
+    for line in std.text.split_views(data, "\n") {
+        if line.is_empty() { continue }
+        // A writer can have stopped in the middle of the last line.
+        let entry = std.json.Value.parse(line) catch { std.json.Bad { .. } => continue }
+        if status && number(entry, "round") is .Some(_) && complete(entry, ["searches", "results", "best", "new", "found", "read", "unread", "seconds"]) {
+            log.rounds.push(entry.clone())
+        }
+        if number(entry, "source") is .Some(n) && complete(entry, ["file", "url", "title", "sha256", "read"]) {
+            let page = Source { number: n, data: move entry }
+            if positions.lookup(n) is .Some(at) { log.pages[at] = move page }
+            else { positions.insert(n, log.pages.len()); log.pages.push(move page) }
+        }
+    }
+    log.pages.sort_by { a, b => if a.number < b.number { .Less } else if a.number > b.number { .Greater } else { .Equal } }
+    log
+}
+
+// Like pathlib.Path(file).name, keep just the last component. The log does not choose the source directory.
+priv fn leaf(file: str) -> str {
+    let name = ""
+    for part in std.text.split_views(file, "/") { if !part.is_empty() && part != "." { name = part.to_owned() } }
+    name
+}
+
+priv fn find(log: Log, name: str, words: str) -> Vec<Hit> needs { std.sys.Fs, Math } fails { Refused } {
+    let index = query(words)
+    for i in 0..log.pages.len() {
+        let file = leaf(field(log.pages[i].data, "file"))
+        let path = if file.is_empty() { "$name/sources" } else { "$name/sources/$file" }
+        if std.sys.Fs.exists(path) ?? false { index_page(mut index, i, load(path)?) }
+    }
+    best(move index)
+}
+
+priv struct Verdict { stop: bool = true, why: str, budget: i64 }
+
+priv fn verdict(log: Log) -> Verdict {
+    let budget: i64 = 40
+    let enough: u64 = 0
+    let last_new: i64 = 0
+    let last_best: i64 = 0
+    let new: i64 = 0
+    let best: i64 = 0
+    for r in log.rounds {
+        budget = number(r, "budget") ?? budget
+        let score = number(r, "best") ?? 0
+        // At least three of the six databases must answer. Skip the first good round.
+        if score < 3 || !(r.get_view("results") is .Some(results) && results.len() >= 3) { continue }
+        enough += 1
+        let fresh = number(r, "new") ?? 0
+        new = last_new + fresh
+        best = last_best + score
+        last_new = fresh
+        last_best = score
+    }
+    let pages = log.pages.len()
+    if pages.to_i64() >= budget { return Verdict { budget, why: "the budget of $budget pages is used up" } }
+    if log.rounds.len() >= 12 { return Verdict { budget, why: "12 rounds are done" } }
+    if enough >= 3 && new.to_f64() < (1.0 / 3.0) * best.to_f64() {
+        let how = if new == 0 { "none" } else { "only $new" }
+        return Verdict { budget, why: "$how of the $best best results of the last two rounds were new" }
+    }
+    Verdict { stop: false, budget, why: "${log.rounds.len()} of 12 rounds and $pages of $budget pages are used" }
+}

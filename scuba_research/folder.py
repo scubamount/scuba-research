@@ -79,8 +79,19 @@ class Folder:
 
     def known(self) -> dict[str, int]:
         """The names of every source with its number. One whose text is gone is not known and can be read again."""
-        return {name: n for n, source in self.sources().items() if self.file(source).exists()
-                for url in (source["url"], source.get("loaded", source["url"])) for name in names(source["title"], url)}
+        sources = self.sources()
+        originals = {key(source["url"]) for source in sources.values()}
+        known = {}
+        for n, source in sources.items():
+            if self.file(source).exists():
+                for name in names(source["title"], source["url"]):
+                    known[name] = n
+                if (
+                    "loaded" in source
+                    and (alias := key(source["loaded"])) not in originals
+                ):
+                    known[alias] = n
+        return known
 
     def write(self, entry: dict) -> dict:
         with open(self.log, "rb+") as log:
@@ -93,11 +104,20 @@ class Folder:
         """Keep a text under the next number. A page or a text that is there already keeps its number."""
         body, sources, known = f"{page['title']}\n\n{text}\n".encode("utf-8", "replace"), self.sources(), self.known()
         digest = hashlib.sha256(body).hexdigest()
-        there = {known.get(key(page["url"])), known.get(key(page.get("loaded", page["url"])))} - {None}
-        there |= {n for n in known.values() if sources[n]["sha256"] == digest}
-        if there:
-            return {**sources[min(there)], "again": True}
-        old = next((source for source in sources.values() if key(source["url"]) == key(page["url"])), None)     # its text is gone
+        address = key(page["url"])
+        old = next((s for s in sources.values() if key(s["url"]) == address), None)
+        if old:
+            if self.file(old).exists():
+                return {**old, "again": True}
+            # Restore the cited number even if the address now redirects to another saved page.
+        else:
+            there = {
+                known.get(address),
+                known.get(key(page.get("loaded", page["url"]))),
+            } - {None}
+            there |= {n for n in known.values() if sources[n]["sha256"] == digest}
+            if there:
+                return {**sources[min(there)], "again": True}
         files = [int(found[0]) for file in (self.path / "sources").iterdir() if (found := re.match(r"\d+", file.name))]
         n = old["source"] if old else 1 + max([0, *sources, *files])
         if n > ROOM:

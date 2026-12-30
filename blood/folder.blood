@@ -6,7 +6,7 @@ priv struct Log { rounds: Vec<std.json.Value> = [], pages: Vec<Source> = [] }
 
 priv fn io_error(path: str, kind: std.sys.IoKind) -> Refused {
     let code: i32 = match kind {
-        .NotFound => 2, .Denied => 13, .Exists => 17, .NotDir => 20, .IsDir => 21,
+        .NotPermitted => 1, .NotFound => 2, .Denied => 13, .Exists => 17, .NotDir => 20, .IsDir => 21,
         .Invalid => 22, .Other(n) => n, .NotEmpty => 66, .TimedOut => 60, .BrokenPipe => 32,
         .UnexpectedEof => 5, .WouldBlock => 35
     }

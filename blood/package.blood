@@ -1,7 +1,7 @@
 Package {
     name: "research"
     version: "0.2.0"
-    toolchain: "0.0.28"
+    toolchain: "0.0.30"
     entry: "research.main"
     ffi: Ffi { symbols: ["log"] }
 }

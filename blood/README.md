@@ -2,7 +2,7 @@
 
 A source install builds the reader when Blood is on `PATH` on a POSIX system. A platform wheel includes it. With a Python-only wheel or a reader that cannot start, the same command uses Python. Set `SCUBA_RESEARCH_PYTHON=1` to compare with Python.
 
-To use the reader from a checkout, build with Blood 0.0.28. Run the command in the folder that contains your research.
+To use the reader from a checkout, build with Blood 0.0.30. Run the command in the folder that contains your research.
 
 ```sh
 cd blood
